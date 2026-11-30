@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class CacheTest {
 
     @Test
-    void shouldStoreAndRetrieveValue() {
+    public void shouldStoreAndRetrieveValue() {
         Cache cache = new Cache();
         cache.set("fighter", "Aamir");
 
@@ -24,7 +24,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldDeleteKey() {
+    public void shouldDeleteKey() {
         Cache cache = new Cache();
         cache.set("fighter", "Aamir");
 
@@ -34,7 +34,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldCheckIfKeyExists() {
+    public void shouldCheckIfKeyExists() {
         Cache cache = new Cache();
         cache.set("fighter", "Aamir");
 
@@ -43,7 +43,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldReturnCorrectSize() {
+    public void shouldReturnCorrectSize() {
         Cache cache = new Cache();
         cache.set("fighter", "Aamir");
         cache.set("weight_class", "Light Heavyweight");
@@ -52,7 +52,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldSaveAndLoadCache() throws IOException {
+    public void shouldSaveAndLoadCache() throws IOException {
         Path file = Files.createTempFile("aamir-cache", ".dat");
 
         try {
@@ -78,7 +78,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldPreserveExpirationAfterLoading() throws IOException {
+    public void shouldPreserveExpirationAfterLoading() throws IOException {
         Path file = Files.createTempFile("aamir-cache", ".dat");
 
         try {
@@ -101,7 +101,7 @@ public class CacheTest {
     }
 
     @Test
-    void shouldNotRestoreExpiredEntries()
+    public void shouldNotRestoreExpiredEntries()
             throws IOException, InterruptedException {
 
         Path file = Files.createTempFile("aamir-cache", ".dat");
@@ -112,13 +112,10 @@ public class CacheTest {
             originalCache.set("temporary", "This should disappear");
             originalCache.expire("temporary", 1);
 
-            // Save while the key is still alive
             originalCache.save(file);
 
-            // Wait until the saved key expires
             Thread.sleep(1100);
 
-            // Load after its expiration timestamp has passed
             Cache restoredCache = new Cache();
             restoredCache.load(file);
 
@@ -131,19 +128,23 @@ public class CacheTest {
     }
 
     @Test
-    void shouldRejectCorruptedPersistenceFile() throws IOException {
+    public void shouldRejectCorruptedPersistenceFile() throws IOException {
         Path file = Files.createTempFile("aamir-cache", ".dat");
+
         try {
             Files.writeString(file, "This is not a valid AamirCache file");
+
             Cache cache = new Cache();
+
             assertThrows(IOException.class, () -> cache.load(file));
+
         } finally {
             Files.deleteIfExists(file);
         }
     }
-    @Test
-    void shouldRejectUnsupportedValueTypes() throws IOException {
 
+    @Test
+    public void shouldRejectUnsupportedValueTypes() throws IOException {
         Path file = Files.createTempFile("aamir-cache", ".dat");
 
         try {
@@ -152,6 +153,51 @@ public class CacheTest {
             cache.set("unsupported", new Object());
 
             assertThrows(IOException.class, () -> cache.save(file));
+
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    public void shouldPreserveNullValuesAfterLoading() throws IOException {
+        Path file = Files.createTempFile("aamir-cache", ".dat");
+
+        try {
+            Cache cache = new Cache();
+            cache.set("empty", null);
+
+            cache.save(file);
+
+            Cache restoredCache = new Cache();
+            restoredCache.load(file);
+
+            assertTrue(restoredCache.exists("empty"));
+            assertNull(restoredCache.get("empty"));
+
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    public void shouldPreserveExistingDataWhenLoadingCorruptedFile()
+            throws IOException {
+
+        Path file = Files.createTempFile("aamir-cache", ".dat");
+
+        try {
+            Files.writeString(file, "This is corrupted data");
+
+            Cache cache = new Cache();
+            cache.set("fighter", "Aamir");
+            cache.set("record", "17-0");
+
+            assertThrows(IOException.class, () -> cache.load(file));
+
+            assertEquals("Aamir", cache.get("fighter"));
+            assertEquals("17-0", cache.get("record"));
+            assertEquals(2, cache.size());
 
         } finally {
             Files.deleteIfExists(file);
