@@ -130,7 +130,9 @@ public class PersistenceManager {
                         StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING
                 );
+
             } catch (AtomicMoveNotSupportedException e) {
+
                 Files.move(
                         temporaryFile,
                         absoluteFile,
@@ -315,6 +317,7 @@ public class PersistenceManager {
 
         } else {
 
+            // Reject unsupported Java object types
             throw new IOException(
                     "Unsupported cache value type: "
                             + value.getClass().getName()

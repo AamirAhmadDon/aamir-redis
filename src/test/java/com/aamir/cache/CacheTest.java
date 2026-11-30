@@ -141,4 +141,20 @@ public class CacheTest {
             Files.deleteIfExists(file);
         }
     }
+    @Test
+    void shouldRejectUnsupportedValueTypes() throws IOException {
+
+        Path file = Files.createTempFile("aamir-cache", ".dat");
+
+        try {
+            Cache cache = new Cache();
+
+            cache.set("unsupported", new Object());
+
+            assertThrows(IOException.class, () -> cache.save(file));
+
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
 }
