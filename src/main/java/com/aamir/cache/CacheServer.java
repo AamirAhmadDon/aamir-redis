@@ -1,3 +1,4 @@
+
 package com.aamir.cache;
 
 import java.io.BufferedReader;
@@ -6,12 +7,15 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 public class CacheServer {
 
     private static final int PORT = 6379;
 
     public static void main(String[] args) {
+
+        Cache cache = new Cache();
 
         System.out.println("Starting AamirCache server...");
 
@@ -30,7 +34,7 @@ public class CacheServer {
                                 + clientSocket.getInetAddress()
                 );
 
-                handleClient(clientSocket);
+                handleClient(clientSocket, cache);
             }
 
         } catch (IOException e) {
@@ -40,18 +44,27 @@ public class CacheServer {
         }
     }
 
-    private static void handleClient(Socket clientSocket)
-            throws IOException {
+    private static void handleClient(
+            Socket clientSocket,
+            Cache cache
+    ) throws IOException {
+
+        CommandHandler handler = new CommandHandler(cache);
 
         try (
                 Socket socket = clientSocket;
 
                 BufferedReader input = new BufferedReader(
-                        new InputStreamReader(socket.getInputStream())
+                        new InputStreamReader(
+                                socket.getInputStream(),
+                                StandardCharsets.UTF_8
+                        )
                 );
 
                 PrintWriter output = new PrintWriter(
-                        socket.getOutputStream(), true
+                        socket.getOutputStream(),
+                        true,
+                        StandardCharsets.UTF_8
                 )
         ) {
 
@@ -61,9 +74,15 @@ public class CacheServer {
 
             while ((message = input.readLine()) != null) {
 
-                System.out.println("Client says: " + message);
+                System.out.println("Client command: " + message);
 
-                output.println("Received: " + message);
+                String response = handler.execute(message);
+
+                output.println(response);
+
+                if (message.trim().equalsIgnoreCase("QUIT")) {
+                    break;
+                }
             }
 
         }
