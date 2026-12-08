@@ -8,14 +8,20 @@ import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class CacheServer {
 
     private static final int PORT = 6379;
+    private static final int THREAD_POOL_SIZE = 10;
 
     public static void main(String[] args) {
 
         Cache cache = new Cache();
+
+        ExecutorService clientPool =
+                Executors.newFixedThreadPool(THREAD_POOL_SIZE);
 
         System.out.println("Starting AamirCache server...");
 
@@ -23,6 +29,10 @@ public class CacheServer {
 
             System.out.println(
                     "AamirCache is listening on port " + PORT
+            );
+
+            System.out.println(
+                    "Worker thread pool size: " + THREAD_POOL_SIZE
             );
 
             while (true) {
@@ -34,20 +44,27 @@ public class CacheServer {
                                 + clientSocket.getInetAddress()
                 );
 
-                handleClient(clientSocket, cache);
+                clientPool.submit(
+                        () -> handleClient(clientSocket, cache)
+                );
             }
 
         } catch (IOException e) {
+
             System.out.println(
                     "Server error: " + e.getMessage()
             );
+
+        } finally {
+
+            clientPool.shutdown();
         }
     }
 
     private static void handleClient(
             Socket clientSocket,
             Cache cache
-    ) throws IOException {
+    ) {
 
         CommandHandler handler = new CommandHandler(cache);
 
@@ -74,7 +91,10 @@ public class CacheServer {
 
             while ((message = input.readLine()) != null) {
 
-                System.out.println("Client command: " + message);
+                System.out.println(
+                        Thread.currentThread().getName()
+                                + " received: " + message
+                );
 
                 String response = handler.execute(message);
 
@@ -84,6 +104,12 @@ public class CacheServer {
                     break;
                 }
             }
+
+        } catch (IOException e) {
+
+            System.out.println(
+                    "Client connection error: " + e.getMessage()
+            );
 
         }
 
