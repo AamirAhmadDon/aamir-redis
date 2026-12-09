@@ -1,6 +1,8 @@
 
 package com.aamir.cache;
 
+import java.util.List;
+
 public class CommandHandler {
 
     private final Cache cache;
@@ -9,92 +11,110 @@ public class CommandHandler {
         this.cache = cache;
     }
 
-    public String execute(String message) {
+    public byte[] execute(List<String> arguments) {
 
-        if (message == null || message.trim().isEmpty()) {
-            return "ERR Empty command";
+        if (arguments == null || arguments.isEmpty()) {
+            return RespSerializer.error("ERR Empty command");
         }
 
-        String[] parts = message.trim().split("\\s+", 3);
-        String command = parts[0].toUpperCase();
+        String command = arguments.get(0).toUpperCase();
 
         try {
 
             switch (command) {
 
                 case "PING":
-                    return "PONG";
+                    if (arguments.size() != 1) {
+                        return RespSerializer.error("ERR Usage: PING");
+                    }
+                    return RespSerializer.simpleString("PONG");
 
                 case "SET":
-                    if (parts.length < 3) {
-                        return "ERR Usage: SET key value";
+                    if (arguments.size() != 3) {
+                        return RespSerializer.error(
+                                "ERR Usage: SET key value"
+                        );
                     }
 
-                    cache.set(parts[1], parts[2]);
-                    return "OK";
+                    cache.set(arguments.get(1), arguments.get(2));
+                    return RespSerializer.simpleString("OK");
 
                 case "GET":
-                    if (parts.length != 2) {
-                        return "ERR Usage: GET key";
+                    if (arguments.size() != 2) {
+                        return RespSerializer.error("ERR Usage: GET key");
                     }
 
-                    Object value = cache.get(parts[1]);
+                    Object value = cache.get(arguments.get(1));
 
-                    if (value == null) {
-                        return "(nil)";
-                    }
-
-                    return String.valueOf(value);
+                    return RespSerializer.bulkString(
+                            value == null ? null : String.valueOf(value)
+                    );
 
                 case "DEL":
-                    if (parts.length != 2) {
-                        return "ERR Usage: DEL key";
+                    if (arguments.size() != 2) {
+                        return RespSerializer.error("ERR Usage: DEL key");
                     }
 
-                    boolean existed = cache.exists(parts[1]);
-                    cache.delete(parts[1]);
+                    boolean existed = cache.exists(arguments.get(1));
+                    cache.delete(arguments.get(1));
 
-                    return existed ? "1" : "0";
+                    return RespSerializer.integer(existed ? 1 : 0);
 
                 case "EXISTS":
-                    if (parts.length != 2) {
-                        return "ERR Usage: EXISTS key";
+                    if (arguments.size() != 2) {
+                        return RespSerializer.error(
+                                "ERR Usage: EXISTS key"
+                        );
                     }
 
-                    return cache.exists(parts[1]) ? "1" : "0";
+                    return RespSerializer.integer(
+                            cache.exists(arguments.get(1)) ? 1 : 0
+                    );
 
                 case "SIZE":
-                    if (parts.length != 1) {
-                        return "ERR Usage: SIZE";
+                    if (arguments.size() != 1) {
+                        return RespSerializer.error("ERR Usage: SIZE");
                     }
 
-                    return String.valueOf(cache.size());
+                    return RespSerializer.integer(cache.size());
 
                 case "EXPIRE":
-                    if (parts.length != 3) {
-                        return "ERR Usage: EXPIRE key seconds";
+                    if (arguments.size() != 3) {
+                        return RespSerializer.error(
+                                "ERR Usage: EXPIRE key seconds"
+                        );
                     }
 
-                    long seconds = Long.parseLong(parts[2]);
+                    long seconds = Long.parseLong(arguments.get(2));
 
-                    return cache.expire(parts[1], seconds) ? "1" : "0";
+                    return RespSerializer.integer(
+                            cache.expire(arguments.get(1), seconds) ? 1 : 0
+                    );
 
                 case "TTL":
-                    if (parts.length != 2) {
-                        return "ERR Usage: TTL key";
+                    if (arguments.size() != 2) {
+                        return RespSerializer.error("ERR Usage: TTL key");
                     }
 
-                    return String.valueOf(cache.ttl(parts[1]));
+                    return RespSerializer.integer(
+                            cache.ttl(arguments.get(1))
+                    );
 
                 case "QUIT":
-                    return "BYE";
+                    if (arguments.size() != 1) {
+                        return RespSerializer.error("ERR Usage: QUIT");
+                    }
+
+                    return RespSerializer.simpleString("BYE");
 
                 default:
-                    return "ERR Unknown command: " + command;
+                    return RespSerializer.error(
+                            "ERR Unknown command: " + command
+                    );
             }
 
         } catch (NumberFormatException e) {
-            return "ERR Invalid number";
+            return RespSerializer.error("ERR Invalid number");
         }
     }
 }

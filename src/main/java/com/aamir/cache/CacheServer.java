@@ -1,13 +1,12 @@
 
 package com.aamir.cache;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -56,7 +55,6 @@ public class CacheServer {
             );
 
         } finally {
-
             clientPool.shutdown();
         }
     }
@@ -67,40 +65,47 @@ public class CacheServer {
     ) {
 
         CommandHandler handler = new CommandHandler(cache);
+        RespParser parser = new RespParser();
 
         try (
                 Socket socket = clientSocket;
-
-                BufferedReader input = new BufferedReader(
-                        new InputStreamReader(
-                                socket.getInputStream(),
-                                StandardCharsets.UTF_8
-                        )
-                );
-
-                PrintWriter output = new PrintWriter(
-                        socket.getOutputStream(),
-                        true,
-                        StandardCharsets.UTF_8
-                )
+                InputStream input = socket.getInputStream();
+                OutputStream output = socket.getOutputStream()
         ) {
 
-            output.println("Welcome to AamirCache!");
+            while (true) {
 
-            String message;
+                List<String> command;
 
-            while ((message = input.readLine()) != null) {
+                try {
+                    command = parser.readCommand(input);
+                } catch (IOException e) {
+
+                    output.write(
+                            RespSerializer.error(
+                                    "ERR Invalid protocol message"
+                            )
+                    );
+                    output.flush();
+
+                    break;
+                }
+
+                if (command == null) {
+                    break;
+                }
 
                 System.out.println(
                         Thread.currentThread().getName()
-                                + " received: " + message
+                                + " received: " + command
                 );
 
-                String response = handler.execute(message);
+                byte[] response = handler.execute(command);
 
-                output.println(response);
+                output.write(response);
+                output.flush();
 
-                if (message.trim().equalsIgnoreCase("QUIT")) {
+                if (command.get(0).equalsIgnoreCase("QUIT")) {
                     break;
                 }
             }
